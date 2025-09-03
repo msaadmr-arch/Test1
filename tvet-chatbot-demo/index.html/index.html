@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TVET English Tutor Demo</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.5/purify.min.js"></script>
+  <style>
+    :root {
+      --primary-gradient: linear-gradient(135deg, #0052D4 0%, #4364F7 50%, #6FB1FC 100%);
+      --header-gradient: linear-gradient(to right, #0052D4, #4364F7);
+      --user-msg-bg: #4364F7;
+      --bot-msg-bg: #e8ebf0;
+      --bg-color: #f5f7fb;
+      --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      --border-radius: 20px;
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--font-family); }
+    body { background: var(--primary-gradient); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+    .chatbot-container { width: 100%; max-width: 450px; background-color: #fff; border-radius: var(--border-radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; height: 70vh; max-height: 650px; transition: height 0.3s ease; }
+    .chatbot-container.minimized { height: 75px; }
+    .chatbot-container.minimized .chat-body, .chatbot-container.minimized .chat-input { display: none; }
+    .chat-header { background: var(--header-gradient); color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+    .chat-header h2 { font-weight: 600; font-size: 1.5rem; }
+    .header-controls button { background: transparent; border: none; color: white; cursor: pointer; font-size: 1.2rem; transition: transform 0.2s; padding: 5px; }
+    .header-controls button:hover { transform: scale(1.1); }
+    .chat-body { flex-grow: 1; display: flex; flex-direction: column; overflow-y: auto; background-color: var(--bg-color); }
+    .chat-messages { padding: 20px; display: flex; flex-direction: column; gap: 15px; flex-grow: 1; }
+    #initial-screen { padding: 20px; text-align: center; color: #555; }
+    #initial-screen h3 { margin-bottom: 15px; font-weight: 500; }
+    .quick-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+    .quick-btn { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; padding: 8px 12px; border-radius: 16px; font-size: 0.85rem; cursor: pointer; transition: background-color 0.2s; }
+    .quick-btn:hover { background: #c7d2fe; }
+    .message { max-width: 85%; padding: 12px 16px; border-radius: 18px; line-height: 1.5; position: relative; animation: fadeIn 0.4s ease; word-wrap: break-word; }
+    .message strong { font-weight: 600; }
+    .message ul { padding-left: 20px; margin-top: 5px; }
+    .message li { margin-bottom: 4px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .user-message { align-self: flex-end; background-color: var(--user-msg-bg); color: white; border-bottom-right-radius: 5px; }
+    .bot-message { align-self: flex-start; background-color: var(--bot-msg-bg); color: #333; border-bottom-left-radius: 5px; }
+    .message-time { font-size: 0.75rem; color: #aaa; margin-top: 8px; text-align: right; }
+    .user-message .message-time { color: rgba(255, 255, 255, 0.7); }
+    .typing-indicator { display: none; align-self: flex-start; padding: 12px 16px; margin: 0 20px 10px; background-color: var(--bot-msg-bg); border-radius: 18px; }
+    .typing-indicator span { height: 8px; width: 8px; float: left; margin: 0 2px; background-color: #9E9EA1; display: block; border-radius: 50%; opacity: 0.4; animation: typing 1s infinite; }
+    .typing-indicator span:nth-of-type(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-of-type(3) { animation-delay: 0.4s; }
+    @keyframes typing { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+    .chat-input { display: flex; padding: 15px 20px; background-color: #fff; border-top: 1px solid #ddd; flex-shrink: 0; }
+    #user-input { flex: 1; border: 1px solid #ccc; border-radius: 20px; padding: 10px 15px; font-size: 1rem; outline: none; transition: border-color 0.2s; }
+    #user-input:focus { border-color: var(--user-msg-bg); }
+    #send-btn { background: var(--user-msg-bg); color: white; border: none; border-radius: 50%; width: 42px; height: 42px; margin-left: 10px; font-size: 1.2rem; cursor: pointer; transition: background-color 0.2s; }
+    #send-btn:hover { background-color: #2a4bde; }
+    @media (max-width: 500px) { .chatbot-container { height: 100vh; max-height: 100vh; border-radius: 0; width: 100%; padding: 0; } .message { max-width: 90%; } }
+  </style>
+</head>
+<body>
+  <div class="chatbot-container" id="chatbot-container">
+    <div class="chat-header">
+      <h2>AI English Tutor (C1)</h2>
+      <div class="header-controls">
+        <button id="minimize-btn" title="Minimize Chat"><i class="fas fa-minus"></i></button>
+        <button id="close-btn" title="Clear Chat"><i class="fas fa-times"></i></button>
+      </div>
+    </div>
+    <div class="chat-body">
+      <div id="initial-screen">
+        <h3>Welcome to your AI Tutor!</h3>
+        <p>Ask me about C1 English — essays, grammar, or vocabulary.</p>
+        <div class="quick-buttons">
+          <button class="quick-btn" data-query="Explain present perfect continuous">Present Perfect Continuous</button>
+          <button class="quick-btn" data-query="How to write an argumentative essay?">Argumentative Essay</button>
+          <button class="quick-btn" data-query="Berikan contoh narrative tense">Contoh Narrative Tense</button>
+          <button class="quick-btn" data-query="Apa itu ayat majmuk?">Ayat Majmuk (BM)</button>
+        </div>
+      </div>
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="typing-indicator" id="typing-indicator"><span></span><span></span><span></span></div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="user-input" placeholder="Ask in English or Malay...">
+      <button id="send-btn" title="Send Message"><i class="fas fa-paper-plane"></i></button>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const chatbotContainer = document.getElementById('chatbot-container');
+      const chatMessages = document.getElementById('chat-messages');
+      const userInput = document.getElementById('user-input');
+      const sendButton = document.getElementById('send-btn');
+      const typingIndicator = document.getElementById('typing-indicator');
+      const minimizeBtn = document.getElementById('minimize-btn');
+      const closeBtn = document.getElementById('close-btn');
+      const initialScreen = document.getElementById('initial-screen');
+
+      // ✅ THIS IS THE IMPORTANT CHANGE
+      // We no longer call the DeepSeek API directly.
+      // We call our own mini-backend (the serverless function).
+      const API_URL = '/.netlify/functions/get-chat-response';
+
+      let conversationHistory = [{
+        role: "system",
+        content: "You are a helpful AI English tutor for Malaysian TVET students at C1-CEFR level. You are having a conversation with a student. Respond in the same language as the user (English or Bahasa Malaysia). Use clean Markdown for formatting: **bold**, *italic*, and lists. Explain concepts clearly with relevant examples. Be encouraging and friendly."
+      }];
+
+      function addMessage(text, isUser) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', isUser ? 'user-message' : 'bot-message');
+        const sanitizedHtml = isUser ? text : DOMPurify.sanitize(marked.parse(text));
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        messageDiv.innerHTML = `${sanitizedHtml}<div class="message-time">${time}</div>`;
+        chatMessages.appendChild(messageDiv);
+        scrollToBottom();
+      }
+      
+      async function getBotResponse(message) {
+        conversationHistory.push({ role: "user", content: message });
+        try {
+          const response = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            // Send the entire conversation history to our backend
+            body: JSON.stringify({ messages: conversationHistory })
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || `Server error: ${response.statusText}`);
+          }
+
+          const data = await response.json();
+          const botReply = data.reply;
+          
+          if (botReply) {
+            conversationHistory.push({ role: "assistant", content: botReply });
+            return botReply;
+          } else {
+            return "I received an empty response. Please try again.";
+          }
+        } catch (error) {
+          console.error("Error fetching bot response:", error);
+          return `Sorry, an error occurred: ${error.message}`;
+        }
+      }
+
+      async function sendMessage() {
+        const message = userInput.value.trim();
+        if (!message) return;
+        if (initialScreen.style.display !== 'none') {
+            initialScreen.style.display = 'none';
+        }
+        addMessage(message, true);
+        userInput.value = "";
+        showTyping();
+        const botResponse = await getBotResponse(message);
+        hideTyping();
+        addMessage(botResponse, false);
+      }
+      
+      function resetChat() {
+          chatMessages.innerHTML = '';
+          initialScreen.style.display = 'block';
+          conversationHistory = [conversationHistory[0]];
+          addMessage("Hello again! How can I assist with your English studies?", false);
+      }
+
+      function showTyping() { typingIndicator.style.display = 'flex'; scrollToBottom(); }
+      function hideTyping() { typingIndicator.style.display = 'none'; }
+      function scrollToBottom() { chatMessages.parentElement.scrollTop = chatMessages.parentElement.scrollHeight; }
+
+      sendButton.addEventListener("click", sendMessage);
+      userInput.addEventListener("keypress", e => { if (e.key === "Enter") { e.preventDefault(); sendMessage(); } });
+      document.querySelectorAll('.quick-btn').forEach(btn => { btn.addEventListener('click', () => { userInput.value = btn.dataset.query; sendMessage(); }); });
+      minimizeBtn.addEventListener('click', () => {
+        chatbotContainer.classList.toggle('minimized');
+        const icon = minimizeBtn.querySelector('i');
+        icon.classList.toggle('fa-minus', !chatbotContainer.classList.contains('minimized'));
+        icon.classList.toggle('fa-plus', chatbotContainer.classList.contains('minimized'));
+        minimizeBtn.title = chatbotContainer.classList.contains('minimized') ? "Expand Chat" : "Minimize Chat";
+      });
+      closeBtn.addEventListener('click', () => { if (confirm("Are you sure you want to clear this chat?")) { resetChat(); } });
+      addMessage("Hello! I'm your AI English tutor. What would you like to learn today?", false);
+    });
+  </script>
+</body>
+</html>
